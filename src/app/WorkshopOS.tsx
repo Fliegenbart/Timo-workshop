@@ -95,9 +95,17 @@ export default function WorkshopOS() {
           })}
         </nav>
 
-        <div className="p-6 border-t border-slate-800 text-xs text-slate-500 font-medium leading-relaxed">
-          Powered by <strong className="text-white">electrified</strong><br/>
-          Confidential &bull; E.ON Drive Strategy
+        <div className="p-6 border-t border-slate-800 space-y-4">
+          <a
+            href="/anamnese"
+            className="block bg-red-600 hover:bg-red-700 text-white rounded-xl px-4 py-3 font-bold text-sm text-center shadow-lg shadow-red-600/20 transition-all"
+          >
+            → Anamnese (Teil 1)
+          </a>
+          <div className="text-xs text-slate-500 font-medium leading-relaxed">
+            Powered by <strong className="text-white">electrified</strong><br/>
+            Confidential &bull; E.ON Drive Strategy · Archiv Q4 2025
+          </div>
         </div>
       </aside>
 
