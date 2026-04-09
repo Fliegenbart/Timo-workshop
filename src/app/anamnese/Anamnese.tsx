@@ -2,121 +2,169 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Activity, Clock, Play, Pause, RotateCcw, Download,
-  ChevronRight, ChevronLeft, CheckCircle2, Circle,
-  Rewind, Heart, Video, Archive, Flag, Coffee
+  Play, Pause, RotateCcw, Download,
+  ChevronRight, ChevronLeft, CheckCircle2,
+  Flag, Eye, Building2, GitCompare, Coffee, Lightbulb,
+  Wrench, Compass, Plus, X, ThumbsUp, ThumbsDown, HelpCircle, FileText
 } from 'lucide-react';
 
 // ============================================================================
-// TYPES & INITIAL STATE
+// TYPES
 // ============================================================================
 
-type ItemStatus = 'done' | 'partial' | 'notstarted' | 'abandoned' | null;
+type ThesisStatus = 'confirmed' | 'rejected' | 'unclear' | null;
 
-type RueckblickItem = {
+type Delta = {
   id: string;
-  text: string;
-  status: ItemStatus;
+  lab: string;
+  konzern: string;
+  implikation: string;
+};
+
+type Thesis = {
+  id: string;
+  title: string;
+  body: string;
+  status: ThesisStatus;
   note: string;
 };
 
-type AnamneseState = {
-  rueckblick: {
-    items: RueckblickItem[];
-    surprise: string;
-  };
-  bauch: {
-    reframe: string;
-    pain: string;
-    freiraum: string;
-    dream: string;
-  };
-  video: {
-    kostenProFolge: string;
-    offeneDeals: string;
-    timoPosition: string;
-    timoAnnahmen: string;
-    electrifiedPosition: string;
-    electrifiedAnnahmen: string;
-    datenBedarf: string;
-  };
-  parking: {
-    fragen: string;
-    daten: string;
-    aufgaben: string;
-    vergessen: string;
+type OpsTask = {
+  id: string;
+  aufgabe: string;
+  frequenz: string;
+  kritikalitaet: string;
+  uebernahme: string;
+};
+
+type OpenQuestion = {
+  id: string;
+  frage: string;
+  owner: string;
+};
+
+type PerspectiveFields = {
+  portfolio: string;
+  deals: string;
+  slots: string;
+  frei: string;
+};
+
+type LagebildState = {
+  opening: { ziel: string };
+  lab: PerspectiveFields;
+  konzern: PerspectiveFields;
+  deltas: Delta[];
+  thesen: Thesis[];
+  ops: OpsTask[];
+  close: {
+    richtung: string;
+    fragen: OpenQuestion[];
   };
 };
 
-const INITIAL_STATE: AnamneseState = {
-  rueckblick: {
-    items: [
-      { id: '1', text: 'Lean-Production freigeben (3 Gäste / Tag)', status: null, note: '' },
-      { id: '2', text: 'electrified Retainer für H1 aktivieren', status: null, note: '' },
-      { id: '3', text: 'Layout-Phase für "Ecosystem Ready" Zertifikate starten', status: null, note: '' },
-      { id: '4', text: 'Erstes Vorstands-Pitch-Deck für internes EIS-Budget', status: null, note: '' },
-    ],
-    surprise: '',
+// ============================================================================
+// INITIAL STATE
+// ============================================================================
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const EMPTY_PERSPECTIVE: PerspectiveFields = {
+  portfolio: '',
+  deals: '',
+  slots: '',
+  frei: '',
+};
+
+const INITIAL_THESEN: Thesis[] = [
+  {
+    id: 't1',
+    title: 'Lab-Slots sind knappes Inventar',
+    body: 'Das Lab verkauft keine Dienstleistungen, sondern zeitlich verderbliche Buchungsplätze. Alles Weitere (Preisbildung, Priorisierung, Kunden-Gespräche) folgt daraus.',
+    status: null,
+    note: '',
   },
-  bauch: {
-    reframe: '',
-    pain: '',
-    freiraum: '',
-    dream: '',
+  {
+    id: 't2',
+    title: '„E.ON-Ready" als publizierter Markt-Standard',
+    body: 'Eine veröffentlichte Golden-Device-Liste macht das Lab vom internen Filter zum Gatekeeper eines De-facto-Standards. Vergleich: Tesla Supercharger, Apple MFi.',
+    status: null,
+    note: '',
   },
-  video: {
-    kostenProFolge: '',
-    offeneDeals: '',
-    timoPosition: '',
-    timoAnnahmen: '',
-    electrifiedPosition: '',
-    electrifiedAnnahmen: '',
-    datenBedarf: '',
+  {
+    id: 't3',
+    title: 'BU-übergreifende Wiederverwendung',
+    body: 'Test-Ergebnisse müssen systematisch zwischen Fleet, Home, Drive, EIS, EDG wiederverwendbar werden. Ein Test bezahlt, mehrere BUs profitieren — das verändert die interne Budget-Conversation.',
+    status: null,
+    note: '',
   },
-  parking: {
-    fragen: '',
-    daten: '',
-    aufgaben: '',
-    vergessen: '',
+  {
+    id: 't4',
+    title: 'Early Access für externe Kunden',
+    body: 'Kunden, die ihre Roadmap frühzeitig teilen, bekommen Priority-Slots. Das Lab gewinnt Marktintel, der Kunde spart Zeit. Gegenteil von First-come-first-served.',
+    status: null,
+    note: '',
+  },
+];
+
+const INITIAL_STATE: LagebildState = {
+  opening: { ziel: '' },
+  lab: { ...EMPTY_PERSPECTIVE },
+  konzern: { ...EMPTY_PERSPECTIVE },
+  deltas: [
+    { id: uid(), lab: '', konzern: '', implikation: '' },
+    { id: uid(), lab: '', konzern: '', implikation: '' },
+    { id: uid(), lab: '', konzern: '', implikation: '' },
+  ],
+  thesen: INITIAL_THESEN,
+  ops: [
+    { id: uid(), aufgabe: '', frequenz: '', kritikalitaet: '', uebernahme: '' },
+  ],
+  close: {
+    richtung: '',
+    fragen: [{ id: uid(), frage: '', owner: '' }],
   },
 };
 
-// Module time budgets in seconds
+// ============================================================================
+// MODULES
+// ============================================================================
+
 const MODULES = [
-  { id: 'opening',   label: 'Opening',         seconds: 5 * 60,  icon: Flag },
-  { id: 'rueckblick',label: '1. Rückblick',    seconds: 13 * 60, icon: Rewind },
-  { id: 'bauch',     label: '2. Timos Bauch',  seconds: 25 * 60, icon: Heart },
-  { id: 'pause',     label: 'Pause',           seconds: 5 * 60,  icon: Coffee },
-  { id: 'video',     label: '3. Video-Dissens',seconds: 27 * 60, icon: Video },
-  { id: 'parking',   label: '4. Parking Lot',  seconds: 10 * 60, icon: Archive },
-  { id: 'close',     label: 'Close',           seconds: 5 * 60,  icon: CheckCircle2 },
+  { id: 'opening',  label: 'Opening',                 seconds:  5 * 60, icon: Flag },
+  { id: 'lab',      label: '1 · Perspektive Lab',     seconds: 15 * 60, icon: Eye },
+  { id: 'konzern',  label: '2 · Perspektive Konzern', seconds: 15 * 60, icon: Building2 },
+  { id: 'deltas',   label: '3 · Deltas',              seconds: 10 * 60, icon: GitCompare },
+  { id: 'pause',    label: 'Pause',                   seconds:  5 * 60, icon: Coffee },
+  { id: 'thesen',   label: '4 · Thesen',              seconds: 20 * 60, icon: Lightbulb },
+  { id: 'ops',      label: '5 · Operative Übernahme', seconds: 10 * 60, icon: Wrench },
+  { id: 'close',    label: '6 · Richtung & Fragen',   seconds: 10 * 60, icon: Compass },
 ] as const;
 
 type ModuleId = typeof MODULES[number]['id'];
 
-const STORAGE_KEY = 'timo-anamnese-v1';
+const STORAGE_KEY = 'timo-lagebild-v1';
 
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
 
 export default function Anamnese() {
-  const [state, setState] = useState<AnamneseState>(INITIAL_STATE);
+  const [state, setState] = useState<LagebildState>(INITIAL_STATE);
   const [activeModule, setActiveModule] = useState<ModuleId>('opening');
   const [loaded, setLoaded] = useState(false);
 
-  // Timer
   const [totalSeconds, setTotalSeconds] = useState(0);
   const [running, setRunning] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Load from localStorage on mount
+  // Load
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.state) setState(parsed.state);
+        if (parsed.state) setState({ ...INITIAL_STATE, ...parsed.state });
         if (parsed.activeModule) setActiveModule(parsed.activeModule);
         if (typeof parsed.totalSeconds === 'number') setTotalSeconds(parsed.totalSeconds);
       }
@@ -126,7 +174,7 @@ export default function Anamnese() {
     setLoaded(true);
   }, []);
 
-  // Persist on change
+  // Persist
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -139,7 +187,7 @@ export default function Anamnese() {
     }
   }, [state, activeModule, totalSeconds, loaded]);
 
-  // Tick timer
+  // Timer
   useEffect(() => {
     if (running) {
       intervalRef.current = setInterval(() => {
@@ -151,7 +199,7 @@ export default function Anamnese() {
     };
   }, [running]);
 
-  // ---- derived: current module budget / elapsed ----
+  // Derived time
   const moduleIndex = MODULES.findIndex((m) => m.id === activeModule);
   const secondsBefore = MODULES.slice(0, moduleIndex).reduce((a, m) => a + m.seconds, 0);
   const currentModule = MODULES[moduleIndex];
@@ -159,21 +207,17 @@ export default function Anamnese() {
   const moduleBudget = currentModule.seconds;
   const moduleRemaining = moduleBudget - moduleElapsed;
   const overBudget = moduleRemaining < 0;
-  const warning = !overBudget && moduleRemaining <= 120; // last 2 min
+  const warning = !overBudget && moduleRemaining <= 120;
 
   const totalBudget = MODULES.reduce((a, m) => a + m.seconds, 0);
   const totalRemaining = totalBudget - totalSeconds;
 
-  // ---- handlers ----
+  // Nav
   const goNext = () => {
-    if (moduleIndex < MODULES.length - 1) {
-      setActiveModule(MODULES[moduleIndex + 1].id);
-    }
+    if (moduleIndex < MODULES.length - 1) setActiveModule(MODULES[moduleIndex + 1].id);
   };
   const goPrev = () => {
-    if (moduleIndex > 0) {
-      setActiveModule(MODULES[moduleIndex - 1].id);
-    }
+    if (moduleIndex > 0) setActiveModule(MODULES[moduleIndex - 1].id);
   };
 
   const resetAll = () => {
@@ -194,193 +238,772 @@ export default function Anamnese() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `timo-anamnese-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `timo-lagebild-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  // Shortcut helpers for deep state updates
-  const updateRueckblickItem = (id: string, patch: Partial<RueckblickItem>) => {
+  const exportMarkdown = () => {
+    const md = buildMarkdown(state);
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `timo-lagebild-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // State helpers
+  const setField = <K extends keyof LagebildState>(key: K, value: LagebildState[K]) => {
+    setState((s) => ({ ...s, [key]: value }));
+  };
+
+  const setPerspective = (key: 'lab' | 'konzern', field: keyof PerspectiveFields, value: string) => {
+    setState((s) => ({ ...s, [key]: { ...s[key], [field]: value } }));
+  };
+
+  const setDelta = (id: string, field: keyof Omit<Delta, 'id'>, value: string) => {
     setState((s) => ({
       ...s,
-      rueckblick: {
-        ...s.rueckblick,
-        items: s.rueckblick.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+      deltas: s.deltas.map((d) => (d.id === id ? { ...d, [field]: value } : d)),
+    }));
+  };
+
+  const setThesis = (id: string, patch: Partial<Thesis>) => {
+    setState((s) => ({
+      ...s,
+      thesen: s.thesen.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+  };
+
+  const addOpsTask = () => {
+    setState((s) => ({
+      ...s,
+      ops: [...s.ops, { id: uid(), aufgabe: '', frequenz: '', kritikalitaet: '', uebernahme: '' }],
+    }));
+  };
+  const removeOpsTask = (id: string) => {
+    setState((s) => ({ ...s, ops: s.ops.filter((t) => t.id !== id) }));
+  };
+  const setOpsTask = (id: string, field: keyof Omit<OpsTask, 'id'>, value: string) => {
+    setState((s) => ({
+      ...s,
+      ops: s.ops.map((t) => (t.id === id ? { ...t, [field]: value } : t)),
+    }));
+  };
+
+  const addQuestion = () => {
+    setState((s) => ({
+      ...s,
+      close: { ...s.close, fragen: [...s.close.fragen, { id: uid(), frage: '', owner: '' }] },
+    }));
+  };
+  const removeQuestion = (id: string) => {
+    setState((s) => ({
+      ...s,
+      close: { ...s.close, fragen: s.close.fragen.filter((q) => q.id !== id) },
+    }));
+  };
+  const setQuestion = (id: string, field: keyof Omit<OpenQuestion, 'id'>, value: string) => {
+    setState((s) => ({
+      ...s,
+      close: {
+        ...s.close,
+        fragen: s.close.fragen.map((q) => (q.id === id ? { ...q, [field]: value } : q)),
       },
     }));
   };
 
+  // ==========================================================================
+  // RENDER
+  // ==========================================================================
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-red-200">
-      {/* ================= TOP BAR ================= */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center gap-6">
-          {/* Logo */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-10 h-10 bg-red-600 rounded-xl flex items-center justify-center shadow-md">
-              <Activity className="text-white w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-lg font-black leading-tight">TestingLab</h1>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-red-600 leading-tight">
-                Anamnese · Teil 1
-              </p>
-            </div>
+    <div className="flex h-screen bg-slate-50 font-sans text-slate-900 overflow-hidden">
+      {/* SIDEBAR */}
+      <aside className="w-80 bg-slate-900 text-white flex flex-col shadow-2xl z-20 shrink-0">
+        <div className="p-8 border-b border-slate-800">
+          <div className="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center shadow-[0_0_20px_rgba(220,38,38,0.4)] mb-4">
+            <Compass className="text-white w-7 h-7" />
           </div>
+          <h1 className="text-2xl font-extrabold tracking-tight">TestingLab</h1>
+          <p className="text-red-500 font-bold text-xs uppercase tracking-widest mt-1">Teil 1 · Lagebild</p>
+          <p className="text-slate-400 text-xs mt-3 leading-relaxed">
+            90 Min · Videocall · Zwei Perspektiven, eine Landkarte, offene Fragen für Teil 2.
+          </p>
+        </div>
 
-          {/* Timer block */}
-          <div className="flex-1 flex items-center justify-center gap-8">
-            <div className="text-center">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                Modul · {currentModule.label}
-              </div>
-              <div
-                className={`text-4xl font-black font-mono tabular-nums ${
-                  overBudget ? 'text-red-600' : warning ? 'text-orange-500' : 'text-slate-900'
-                }`}
-              >
-                {formatTime(Math.abs(moduleRemaining))}
-                {overBudget && <span className="text-lg ml-2">über</span>}
-              </div>
-            </div>
-
-            <div className="h-12 w-px bg-slate-200" />
-
-            <div className="text-center">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                Gesamt · Rest
-              </div>
-              <div className="text-2xl font-black font-mono tabular-nums text-slate-600">
-                {formatTime(Math.max(0, totalRemaining))}
-              </div>
-            </div>
+        {/* Timer */}
+        <div className="px-6 py-5 border-b border-slate-800">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs uppercase tracking-wider text-slate-500 font-bold">Gesamt</span>
+            <span className={`text-xs font-mono ${totalRemaining < 0 ? 'text-red-400' : 'text-slate-400'}`}>
+              {fmt(totalRemaining)} übrig
+            </span>
           </div>
-
-          {/* Timer controls */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setRunning((r) => !r)}
-              className={`px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-all ${
-                running
-                  ? 'bg-slate-900 text-white hover:bg-slate-800'
-                  : 'bg-red-600 text-white hover:bg-red-700 shadow-md shadow-red-600/20'
-              }`}
+              className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-lg px-3 py-2 font-bold text-sm flex items-center justify-center gap-2 transition-colors"
             >
               {running ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               {running ? 'Pause' : 'Start'}
             </button>
             <button
               onClick={resetAll}
+              className="bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg px-3 py-2 transition-colors"
               title="Alles zurücksetzen"
-              className="p-2.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-all"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
+          </div>
+          <div className="mt-3 text-center">
+            <div className="text-2xl font-mono font-bold text-white">{fmt(totalSeconds)}</div>
+            <div className={`text-xs font-semibold mt-1 ${overBudget ? 'text-red-400' : warning ? 'text-amber-400' : 'text-slate-500'}`}>
+              Modul: {overBudget ? `+${fmt(-moduleRemaining)} über` : `${fmt(moduleRemaining)} übrig`}
+            </div>
+          </div>
+        </div>
+
+        {/* Module nav */}
+        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
+          {MODULES.map((m) => {
+            const Icon = m.icon;
+            const isActive = activeModule === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => setActiveModule(m.id)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg font-semibold text-xs transition-all ${
+                  isActive
+                    ? 'bg-red-600 text-white shadow-lg'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                <span className="flex-1 text-left">{m.label}</span>
+                <span className="text-[10px] font-mono opacity-60">{Math.round(m.seconds / 60)}&apos;</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Export */}
+        <div className="p-4 border-t border-slate-800 space-y-2">
+          <button
+            onClick={exportMarkdown}
+            className="w-full bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-3 py-2 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+          >
+            <FileText className="w-4 h-4" /> Protokoll (.md)
+          </button>
+          <button
+            onClick={exportJson}
+            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+          >
+            <Download className="w-4 h-4" /> JSON
+          </button>
+          <a
+            href="/"
+            className="block text-center text-slate-500 hover:text-slate-300 text-xs pt-2"
+          >
+            ← zurück zu WorkshopOS
+          </a>
+        </div>
+      </aside>
+
+      {/* MAIN */}
+      <main className="flex-1 overflow-y-auto bg-slate-50">
+        <div className="max-w-5xl mx-auto px-10 py-12 pb-32">
+          <ModuleHeader
+            module={currentModule}
+            moduleIndex={moduleIndex}
+            total={MODULES.length}
+            overBudget={overBudget}
+            warning={warning}
+          />
+
+          <div className="mt-10">
+            {activeModule === 'opening' && (
+              <OpeningModule
+                ziel={state.opening.ziel}
+                onZiel={(v) => setField('opening', { ziel: v })}
+              />
+            )}
+            {activeModule === 'lab' && (
+              <PerspectiveModule
+                accent="red"
+                title="Perspektive Lab"
+                subtitle="Timo spricht. Ihr hört zu und tippt mit. Keine Unterbrechungen durch die Konzern-Sicht — die kommt gleich."
+                fields={state.lab}
+                onChange={(f, v) => setPerspective('lab', f, v)}
+                labels={LAB_LABELS}
+              />
+            )}
+            {activeModule === 'konzern' && (
+              <PerspectiveModule
+                accent="blue"
+                title="Perspektive Konzern"
+                subtitle="Die Außensicht aus dem Konzern. Was sieht man von dort, das aus dem Lab heraus unsichtbar ist?"
+                fields={state.konzern}
+                onChange={(f, v) => setPerspective('konzern', f, v)}
+                labels={KONZERN_LABELS}
+              />
+            )}
+            {activeModule === 'deltas' && (
+              <DeltasModule deltas={state.deltas} onChange={setDelta} />
+            )}
+            {activeModule === 'pause' && <PauseModule />}
+            {activeModule === 'thesen' && (
+              <ThesenModule thesen={state.thesen} onChange={setThesis} />
+            )}
+            {activeModule === 'ops' && (
+              <OpsModule
+                ops={state.ops}
+                onAdd={addOpsTask}
+                onRemove={removeOpsTask}
+                onChange={setOpsTask}
+              />
+            )}
+            {activeModule === 'close' && (
+              <CloseModule
+                richtung={state.close.richtung}
+                onRichtung={(v) =>
+                  setField('close', { ...state.close, richtung: v })
+                }
+                fragen={state.close.fragen}
+                onAddQuestion={addQuestion}
+                onRemoveQuestion={removeQuestion}
+                onChangeQuestion={setQuestion}
+              />
+            )}
+          </div>
+
+          {/* Footer nav */}
+          <div className="mt-16 flex items-center justify-between border-t border-slate-200 pt-6">
             <button
-              onClick={exportJson}
-              title="Antworten als JSON exportieren"
-              className="p-2.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-all"
+              onClick={goPrev}
+              disabled={moduleIndex === 0}
+              className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              <Download className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" /> Zurück
+            </button>
+            <div className="text-xs text-slate-400 font-mono">
+              {moduleIndex + 1} / {MODULES.length}
+            </div>
+            <button
+              onClick={goNext}
+              disabled={moduleIndex === MODULES.length - 1}
+              className="flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              Weiter <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
-
-        {/* Module dots nav */}
-        <div className="max-w-7xl mx-auto px-6 pb-4">
-          <div className="flex items-center gap-2">
-            {MODULES.map((m, i) => {
-              const Icon = m.icon;
-              const isActive = m.id === activeModule;
-              const isPast = i < moduleIndex;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => setActiveModule(m.id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all ${
-                    isActive
-                      ? 'bg-red-600 text-white shadow-md shadow-red-600/20'
-                      : isPast
-                      ? 'bg-slate-200 text-slate-600 hover:bg-slate-300'
-                      : 'bg-white border border-slate-200 text-slate-500 hover:border-slate-400'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </header>
-
-      {/* ================= MAIN CONTENT ================= */}
-      <main className="max-w-5xl mx-auto px-6 py-12 pb-40">
-        {activeModule === 'opening' && <OpeningModule />}
-
-        {activeModule === 'rueckblick' && (
-          <RueckblickModule
-            items={state.rueckblick.items}
-            surprise={state.rueckblick.surprise}
-            onItemUpdate={updateRueckblickItem}
-            onSurpriseChange={(v) =>
-              setState((s) => ({ ...s, rueckblick: { ...s.rueckblick, surprise: v } }))
-            }
-          />
-        )}
-
-        {activeModule === 'bauch' && (
-          <BauchModule
-            bauch={state.bauch}
-            onChange={(patch) => setState((s) => ({ ...s, bauch: { ...s.bauch, ...patch } }))}
-          />
-        )}
-
-        {activeModule === 'pause' && <PauseModule />}
-
-        {activeModule === 'video' && (
-          <VideoModule
-            video={state.video}
-            onChange={(patch) => setState((s) => ({ ...s, video: { ...s.video, ...patch } }))}
-          />
-        )}
-
-        {activeModule === 'parking' && (
-          <ParkingModule
-            parking={state.parking}
-            onChange={(patch) => setState((s) => ({ ...s, parking: { ...s.parking, ...patch } }))}
-          />
-        )}
-
-        {activeModule === 'close' && (
-          <CloseModule onExport={exportJson} />
-        )}
       </main>
+    </div>
+  );
+}
 
-      {/* ================= FOOTER NAV ================= */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button
-            onClick={goPrev}
-            disabled={moduleIndex === 0}
-            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-slate-600 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Zurück
-          </button>
-          <div className="text-xs text-slate-500 font-medium">
-            Modul {moduleIndex + 1} / {MODULES.length}
+// ============================================================================
+// SUB-COMPONENTS
+// ============================================================================
+
+function ModuleHeader({
+  module,
+  moduleIndex,
+  total,
+  overBudget,
+  warning,
+}: {
+  module: typeof MODULES[number];
+  moduleIndex: number;
+  total: number;
+  overBudget: boolean;
+  warning: boolean;
+}) {
+  const Icon = module.icon;
+  return (
+    <header className="flex items-start gap-5">
+      <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${
+        overBudget ? 'bg-red-100 text-red-700' : warning ? 'bg-amber-100 text-amber-700' : 'bg-slate-900 text-white'
+      }`}>
+        <Icon className="w-7 h-7" />
+      </div>
+      <div>
+        <div className="text-xs uppercase tracking-widest font-bold text-slate-500 mb-1">
+          Modul {moduleIndex + 1} / {total} · {Math.round(module.seconds / 60)} Minuten
+        </div>
+        <h1 className="text-4xl font-black tracking-tight text-slate-900">{module.label}</h1>
+      </div>
+    </header>
+  );
+}
+
+type PerspectiveLabels = {
+  portfolio: { label: string; hint: string };
+  deals: { label: string; hint: string };
+  slots: { label: string; hint: string };
+  frei: { label: string; hint: string };
+};
+
+const LAB_LABELS: PerspectiveLabels = {
+  portfolio: {
+    label: 'BU-Portfolio intern',
+    hint: 'Welche E.ON BUs sind aktive Kunden, welche reden nur, welche schlafen? Namen nennen.',
+  },
+  deals: {
+    label: 'Letzte 3 Deals (intern & extern)',
+    hint: 'Was hat gezogen, was nicht? Woran hing die Entscheidung?',
+  },
+  slots: {
+    label: 'Slot-Auslastung Q2/Q3',
+    hint: 'Wie viele Slots, wie viele verkauft, wo sind die Löcher im Kalender?',
+  },
+  frei: {
+    label: 'Momentum-Gefühl',
+    hint: 'Freitext. Was treibt Timo gerade um, worüber redet er in der Session ungefragt?',
+  },
+};
+
+const KONZERN_LABELS: PerspectiveLabels = {
+  portfolio: {
+    label: 'Budget-Landschaft 2026',
+    hint: 'Wo liegt 2026 das Budget in den BUs? Wer wächst, wer friert ein?',
+  },
+  deals: {
+    label: 'Reale Entscheider',
+    hint: 'Wer entscheidet in den relevanten BUs tatsächlich — nicht laut Orgchart, sondern faktisch?',
+  },
+  slots: {
+    label: 'Holding-Trends',
+    hint: 'Welche Themen bewegt die Holding gerade, die das Lab noch nicht auf dem Radar hat?',
+  },
+  frei: {
+    label: 'Blinde Flecken des Labs',
+    hint: 'Was sieht das Lab aus seiner Position heraus nicht, was vom Konzern aus offensichtlich ist?',
+  },
+};
+
+function PerspectiveModule({
+  accent,
+  title,
+  subtitle,
+  fields,
+  onChange,
+  labels,
+}: {
+  accent: 'red' | 'blue';
+  title: string;
+  subtitle: string;
+  fields: PerspectiveFields;
+  onChange: (field: keyof PerspectiveFields, value: string) => void;
+  labels: PerspectiveLabels;
+}) {
+  const accentBar = accent === 'red' ? 'bg-red-600' : 'bg-blue-600';
+  const accentText = accent === 'red' ? 'text-red-700' : 'text-blue-700';
+  return (
+    <div className="space-y-6">
+      <div className={`border-l-4 ${accentBar} pl-5 py-2`}>
+        <div className={`text-xs uppercase tracking-widest font-bold ${accentText} mb-1`}>{title}</div>
+        <p className="text-slate-600 text-sm leading-relaxed max-w-2xl">{subtitle}</p>
+      </div>
+
+      {(Object.keys(labels) as (keyof PerspectiveFields)[]).map((key) => (
+        <Field
+          key={key}
+          label={labels[key].label}
+          hint={labels[key].hint}
+          value={fields[key]}
+          onChange={(v) => onChange(key, v)}
+          rows={key === 'frei' ? 4 : 3}
+        />
+      ))}
+    </div>
+  );
+}
+
+function OpeningModule({ ziel, onZiel }: { ziel: string; onZiel: (v: string) => void }) {
+  return (
+    <div className="space-y-8">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+        <h2 className="text-xl font-bold text-slate-900 mb-4">Setup in 5 Minuten</h2>
+        <ul className="space-y-3 text-slate-700 text-sm leading-relaxed">
+          <li className="flex gap-3">
+            <CheckCircle2 className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <span><strong>Zwei Sichten auf dieselbe Lage.</strong> Erst Lab, dann Konzern. Keine Unterbrechungen, keine Verteidigung.</span>
+          </li>
+          <li className="flex gap-3">
+            <CheckCircle2 className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <span><strong>Heute wird nichts entschieden.</strong> Ziel ist eine Landkarte plus eine Liste von Fragen, die wir bis Teil 2 beantworten.</span>
+          </li>
+          <li className="flex gap-3">
+            <CheckCircle2 className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <span><strong>Thesen sind zum Reagieren.</strong> Es gibt vier Thesen. Ihr sagt: klingt richtig, klingt falsch, oder muss ich erst prüfen.</span>
+          </li>
+          <li className="flex gap-3">
+            <CheckCircle2 className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <span><strong>Timer läuft mit.</strong> Wenn ein Modul überzieht, ist das eine Information, kein Fehler.</span>
+          </li>
+        </ul>
+      </div>
+
+      <Field
+        label="Was müssen wir am Ende dieser Session wissen?"
+        hint="Eine oder zwei konkrete Erkenntnisse, an denen wir messen, ob die 90 Minuten sich gelohnt haben."
+        value={ziel}
+        onChange={onZiel}
+        rows={3}
+      />
+    </div>
+  );
+}
+
+function DeltasModule({
+  deltas,
+  onChange,
+}: {
+  deltas: Delta[];
+  onChange: (id: string, field: keyof Omit<Delta, 'id'>, value: string) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="max-w-2xl">
+        <p className="text-slate-600 leading-relaxed">
+          Wo weichen Lab- und Konzernsicht voneinander ab? Maximal drei Deltas — das sind die Punkte, an denen sich die Vertriebsstrategie wahrscheinlich bewegen muss.
+        </p>
+      </div>
+
+      {deltas.map((d, i) => (
+        <div key={d.id} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div className="text-xs uppercase tracking-widest font-bold text-slate-400 mb-4">
+            Delta {i + 1}
           </div>
+          <div className="grid md:grid-cols-2 gap-5 mb-5">
+            <div>
+              <label className="block text-xs font-bold text-red-700 uppercase tracking-wider mb-2">Lab sagt</label>
+              <textarea
+                value={d.lab}
+                onChange={(e) => onChange(d.id, 'lab', e.target.value)}
+                rows={3}
+                className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-blue-700 uppercase tracking-wider mb-2">Konzern sagt</label>
+              <textarea
+                value={d.konzern}
+                onChange={(e) => onChange(d.id, 'konzern', e.target.value)}
+                rows={3}
+                className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Vertriebliche Implikation</label>
+            <textarea
+              value={d.implikation}
+              onChange={(e) => onChange(d.id, 'implikation', e.target.value)}
+              rows={2}
+              placeholder="Wenn dieses Delta echt ist — was bedeutet das für den Vertrieb?"
+              className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-100"
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PauseModule() {
+  return (
+    <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-3xl p-16 text-center">
+      <Coffee className="w-16 h-16 text-amber-600 mx-auto mb-6" />
+      <h2 className="text-3xl font-black text-slate-900 mb-3">Pause · 5 Minuten</h2>
+      <p className="text-slate-600 max-w-md mx-auto leading-relaxed">
+        Kurz durchatmen. Timer läuft weiter. Wer will, schreibt sich zwei Sätze auf, was bisher überrascht hat.
+      </p>
+    </div>
+  );
+}
+
+function ThesenModule({
+  thesen,
+  onChange,
+}: {
+  thesen: Thesis[];
+  onChange: (id: string, patch: Partial<Thesis>) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="max-w-2xl">
+        <p className="text-slate-600 leading-relaxed">
+          Vier Thesen aus unserer Sicht. Pro These eine Reaktion: <strong>klingt richtig</strong>,{' '}
+          <strong>klingt falsch</strong> oder <strong>muss ich erst prüfen</strong>. Keine Entscheidung —
+          nur ein ehrliches Gefühl plus Notiz, warum.
+        </p>
+      </div>
+
+      {thesen.map((t, i) => (
+        <div
+          key={t.id}
+          className={`bg-white border rounded-2xl p-6 shadow-sm transition-colors ${
+            t.status === 'confirmed'
+              ? 'border-emerald-300 bg-emerald-50/40'
+              : t.status === 'rejected'
+              ? 'border-red-300 bg-red-50/40'
+              : t.status === 'unclear'
+              ? 'border-amber-300 bg-amber-50/40'
+              : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-start gap-4 mb-4">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black shrink-0">
+              {i + 1}
+            </div>
+            <div className="flex-1">
+              <h3 className="text-xl font-bold text-slate-900 mb-2">{t.title}</h3>
+              <p className="text-slate-600 text-sm leading-relaxed">{t.body}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mb-4">
+            <ThesisButton
+              icon={ThumbsUp}
+              label="Klingt richtig"
+              active={t.status === 'confirmed'}
+              activeColor="bg-emerald-600 text-white border-emerald-600"
+              onClick={() => onChange(t.id, { status: t.status === 'confirmed' ? null : 'confirmed' })}
+            />
+            <ThesisButton
+              icon={ThumbsDown}
+              label="Klingt falsch"
+              active={t.status === 'rejected'}
+              activeColor="bg-red-600 text-white border-red-600"
+              onClick={() => onChange(t.id, { status: t.status === 'rejected' ? null : 'rejected' })}
+            />
+            <ThesisButton
+              icon={HelpCircle}
+              label="Muss ich prüfen"
+              active={t.status === 'unclear'}
+              activeColor="bg-amber-500 text-white border-amber-500"
+              onClick={() => onChange(t.id, { status: t.status === 'unclear' ? null : 'unclear' })}
+            />
+          </div>
+
+          <textarea
+            value={t.note}
+            onChange={(e) => onChange(t.id, { note: e.target.value })}
+            rows={2}
+            placeholder="Warum? Was triggert die Reaktion?"
+            className="w-full border border-slate-200 rounded-lg p-3 text-sm focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-100 bg-white"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ThesisButton({
+  icon: Icon,
+  label,
+  active,
+  activeColor,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  active: boolean;
+  activeColor: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-bold transition-all ${
+        active ? activeColor : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'
+      }`}
+    >
+      <Icon className="w-4 h-4" />
+      {label}
+    </button>
+  );
+}
+
+function OpsModule({
+  ops,
+  onAdd,
+  onRemove,
+  onChange,
+}: {
+  ops: OpsTask[];
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+  onChange: (id: string, field: keyof Omit<OpsTask, 'id'>, value: string) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="max-w-2xl">
+        <p className="text-slate-600 leading-relaxed">
+          Welche Aufgaben hat der frühere externe Berater übernommen, die seit seinem Weggang auf dem Boden
+          liegen? Timo redet, wir listen. Pro Zeile: Aufgabe, wie oft sie anfällt, wie kritisch sie ist,
+          wer sie realistisch übernehmen könnte.
+        </p>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div className="grid grid-cols-12 gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-bold text-slate-500">
+          <div className="col-span-4">Aufgabe</div>
+          <div className="col-span-2">Frequenz</div>
+          <div className="col-span-2">Kritikalität</div>
+          <div className="col-span-3">Übernahme-Kandidat</div>
+          <div className="col-span-1"></div>
+        </div>
+        {ops.map((t) => (
+          <div key={t.id} className="grid grid-cols-12 gap-3 px-5 py-3 border-b border-slate-100 last:border-b-0 items-start">
+            <input
+              value={t.aufgabe}
+              onChange={(e) => onChange(t.id, 'aufgabe', e.target.value)}
+              placeholder="z.B. Proposal-Erstellung"
+              className="col-span-4 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+            />
+            <input
+              value={t.frequenz}
+              onChange={(e) => onChange(t.id, 'frequenz', e.target.value)}
+              placeholder="wöchentlich"
+              className="col-span-2 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+            />
+            <input
+              value={t.kritikalitaet}
+              onChange={(e) => onChange(t.id, 'kritikalitaet', e.target.value)}
+              placeholder="hoch / mittel"
+              className="col-span-2 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+            />
+            <input
+              value={t.uebernahme}
+              onChange={(e) => onChange(t.id, 'uebernahme', e.target.value)}
+              placeholder="electrified / Timo / ?"
+              className="col-span-3 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+            />
+            <button
+              onClick={() => onRemove(t.id)}
+              className="col-span-1 text-slate-400 hover:text-red-600 flex justify-center py-2"
+              title="Zeile entfernen"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+        <div className="px-5 py-3 bg-slate-50">
           <button
-            onClick={goNext}
-            disabled={moduleIndex === MODULES.length - 1}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
+            onClick={onAdd}
+            className="flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-red-600 transition-colors"
           >
-            Weiter
-            <ChevronRight className="w-4 h-4" />
+            <Plus className="w-4 h-4" /> Zeile hinzufügen
           </button>
         </div>
-      </nav>
+      </div>
+    </div>
+  );
+}
+
+function CloseModule({
+  richtung,
+  onRichtung,
+  fragen,
+  onAddQuestion,
+  onRemoveQuestion,
+  onChangeQuestion,
+}: {
+  richtung: string;
+  onRichtung: (v: string) => void;
+  fragen: OpenQuestion[];
+  onAddQuestion: () => void;
+  onRemoveQuestion: (id: string) => void;
+  onChangeQuestion: (id: string, field: keyof Omit<OpenQuestion, 'id'>, value: string) => void;
+}) {
+  return (
+    <div className="space-y-8">
+      <div className="max-w-2xl">
+        <p className="text-slate-600 leading-relaxed">
+          Zwei Outputs aus dieser Session. Beide landen im Protokoll.
+        </p>
+      </div>
+
+      <Field
+        label="Richtung"
+        hint="Ein bis drei Sätze: Wohin sollte sich die Vertriebsstrategie bewegen, basierend auf dem, was wir heute gelernt haben?"
+        value={richtung}
+        onChange={onRichtung}
+        rows={5}
+      />
+
+      <div>
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+          Offene Fragen für Teil 2
+        </label>
+        <p className="text-xs text-slate-500 mb-4 max-w-xl">
+          Nur Fragen, die jemand bis zur nächsten Session konkret beantworten kann. Kein Grübeln.
+        </p>
+        <div className="space-y-2">
+          {fragen.map((q) => (
+            <div key={q.id} className="flex gap-2 items-start">
+              <input
+                value={q.frage}
+                onChange={(e) => onChangeQuestion(q.id, 'frage', e.target.value)}
+                placeholder="Frage"
+                className="flex-1 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+              />
+              <input
+                value={q.owner}
+                onChange={(e) => onChangeQuestion(q.id, 'owner', e.target.value)}
+                placeholder="Owner"
+                className="w-40 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-slate-900"
+              />
+              <button
+                onClick={() => onRemoveQuestion(q.id)}
+                className="text-slate-400 hover:text-red-600 px-2 py-2"
+                title="entfernen"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={onAddQuestion}
+          className="mt-3 flex items-center gap-2 text-sm font-bold text-slate-700 hover:text-red-600 transition-colors"
+        >
+          <Plus className="w-4 h-4" /> Frage hinzufügen
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  value,
+  onChange,
+  rows = 3,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (v: string) => void;
+  rows?: number;
+}) {
+  return (
+    <div>
+      <label className="block text-sm font-bold text-slate-900 mb-1">{label}</label>
+      {hint && <p className="text-xs text-slate-500 mb-2">{hint}</p>}
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={rows}
+        className="w-full border border-slate-200 rounded-xl p-4 text-sm leading-relaxed focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-100 bg-white transition-colors"
+      />
     </div>
   );
 }
@@ -389,690 +1012,99 @@ export default function Anamnese() {
 // HELPERS
 // ============================================================================
 
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+function fmt(seconds: number): string {
+  const abs = Math.abs(seconds);
+  const m = Math.floor(abs / 60);
+  const s = abs % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-// ============================================================================
-// SHARED UI
-// ============================================================================
+function buildMarkdown(s: LagebildState): string {
+  const date = new Date().toLocaleDateString('de-DE');
+  const lines: string[] = [];
+  lines.push(`# TestingLab · Teil 1 · Lagebild`);
+  lines.push(`_${date}_`);
+  lines.push('');
+  if (s.opening.ziel) {
+    lines.push(`## Ziel der Session`);
+    lines.push(s.opening.ziel);
+    lines.push('');
+  }
 
-function ModuleHeader({
-  eyebrow,
-  title,
-  intro,
-}: {
-  eyebrow: string;
-  title: string;
-  intro: React.ReactNode;
-}) {
-  return (
-    <header className="mb-12">
-      <div className="inline-flex items-center bg-red-100 text-red-800 px-4 py-1.5 rounded-full font-bold text-xs uppercase tracking-widest mb-6 border border-red-200">
-        {eyebrow}
-      </div>
-      <h2 className="text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-6 text-slate-900">
-        {title}
-      </h2>
-      <p className="text-xl text-slate-600 font-light leading-relaxed max-w-3xl">
-        {intro}
-      </p>
-    </header>
-  );
-}
+  lines.push(`## 1 · Perspektive Lab`);
+  lines.push(`**BU-Portfolio intern:** ${s.lab.portfolio || '—'}`);
+  lines.push('');
+  lines.push(`**Letzte 3 Deals:** ${s.lab.deals || '—'}`);
+  lines.push('');
+  lines.push(`**Slot-Auslastung Q2/Q3:** ${s.lab.slots || '—'}`);
+  lines.push('');
+  lines.push(`**Momentum-Gefühl:** ${s.lab.frei || '—'}`);
+  lines.push('');
 
-function TextArea({
-  label,
-  hint,
-  value,
-  onChange,
-  rows = 4,
-  placeholder,
-}: {
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (v: string) => void;
-  rows?: number;
-  placeholder?: string;
-}) {
-  return (
-    <div className="space-y-2">
-      <label className="block">
-        <span className="block text-sm font-bold text-slate-900">{label}</span>
-        {hint && <span className="block text-xs text-slate-500 font-medium mt-0.5">{hint}</span>}
-      </label>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={rows}
-        placeholder={placeholder}
-        className="w-full px-5 py-4 bg-white border border-slate-200 rounded-2xl text-base leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none transition-all resize-y"
-      />
-    </div>
-  );
-}
+  lines.push(`## 2 · Perspektive Konzern`);
+  lines.push(`**Budget-Landschaft 2026:** ${s.konzern.portfolio || '—'}`);
+  lines.push('');
+  lines.push(`**Reale Entscheider:** ${s.konzern.deals || '—'}`);
+  lines.push('');
+  lines.push(`**Holding-Trends:** ${s.konzern.slots || '—'}`);
+  lines.push('');
+  lines.push(`**Blinde Flecken des Labs:** ${s.konzern.frei || '—'}`);
+  lines.push('');
 
-// ============================================================================
-// MODULE 0 — OPENING
-// ============================================================================
+  lines.push(`## 3 · Deltas`);
+  s.deltas.forEach((d, i) => {
+    if (!d.lab && !d.konzern && !d.implikation) return;
+    lines.push(`### Delta ${i + 1}`);
+    lines.push(`- **Lab sagt:** ${d.lab || '—'}`);
+    lines.push(`- **Konzern sagt:** ${d.konzern || '—'}`);
+    lines.push(`- **Vertriebliche Implikation:** ${d.implikation || '—'}`);
+    lines.push('');
+  });
 
-function OpeningModule() {
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Willkommen · 5 min"
-        title="Kurze Ansage vorab."
-        intro={
-          <>
-            Wir sind heute <strong className="text-slate-900">in 90 Minuten fertig</strong>. Das ist
-            Teil 1 — die Anamnese. Wir sammeln, wir entscheiden nichts. Alles, was
-            nach einer Lösung klingt, landet im Parking Lot und wird in der Klausur bearbeitet.
-          </>
-        }
-      />
+  lines.push(`## 4 · Thesen`);
+  s.thesen.forEach((t, i) => {
+    const statusLabel =
+      t.status === 'confirmed' ? 'KLINGT RICHTIG' :
+      t.status === 'rejected'  ? 'KLINGT FALSCH' :
+      t.status === 'unclear'   ? 'MUSS PRÜFEN' :
+      'keine Reaktion';
+    lines.push(`### These ${i + 1} · ${t.title}`);
+    lines.push(`_${t.body}_`);
+    lines.push('');
+    lines.push(`**Reaktion:** ${statusLabel}`);
+    if (t.note) {
+      lines.push(`**Notiz:** ${t.note}`);
+    }
+    lines.push('');
+  });
 
-      <div className="grid md:grid-cols-2 gap-6">
-        <Rule icon="🟢" title="Was wir heute tun">
-          Ehrlich zurückblicken, zuhören was Timo drückt, den Video-Konflikt auf
-          Fakten reduzieren, offene Fragen für die Klausur sammeln.
-        </Rule>
-        <Rule icon="🔴" title="Was wir heute nicht tun">
-          Keine Strategie-Entscheidungen. Keine neuen Roadmaps. Kein Pitch. Keine
-          Agentur-Themen. Alles Inhaltliche kommt in Teil 2.
-        </Rule>
-        <Rule icon="⏱️" title="Zeit ist hart">
-          Timer läuft oben mit. Wenn ein Modul überzieht, wird das sichtbar — wir
-          springen trotzdem weiter, sonst sind wir nicht durch.
-        </Rule>
-        <Rule icon="👥" title="Dynamik">
-          Informelle Runde. Beim Modul &quot;Timos Bauch&quot; sprechen Timo und David ausführlich, Mathias und Jonas hören eher zu und haken nur nach. Beim Video-Modul reden alle mit.
-        </Rule>
-      </div>
+  lines.push(`## 5 · Operative Übernahme`);
+  const opsFilled = s.ops.filter((t) => t.aufgabe || t.frequenz || t.kritikalitaet || t.uebernahme);
+  if (opsFilled.length === 0) {
+    lines.push('_keine Einträge_');
+  } else {
+    lines.push('| Aufgabe | Frequenz | Kritikalität | Übernahme |');
+    lines.push('|---|---|---|---|');
+    opsFilled.forEach((t) => {
+      lines.push(`| ${t.aufgabe || '—'} | ${t.frequenz || '—'} | ${t.kritikalitaet || '—'} | ${t.uebernahme || '—'} |`);
+    });
+  }
+  lines.push('');
 
-      <div className="bg-slate-900 text-white rounded-[2rem] p-10 shadow-2xl">
-        <h3 className="text-2xl font-black mb-4">Die Agenda in 90 Minuten</h3>
-        <div className="space-y-3 text-slate-300">
-          {MODULES.map((m) => {
-            const Icon = m.icon;
-            return (
-              <div key={m.id} className="flex items-center gap-4 py-2 border-b border-slate-800 last:border-b-0">
-                <Icon className="w-5 h-5 text-red-500 shrink-0" />
-                <span className="flex-1 font-semibold text-white">{m.label}</span>
-                <span className="text-sm font-mono tabular-nums text-slate-500">
-                  {Math.round(m.seconds / 60)} min
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+  lines.push(`## 6 · Richtung & offene Fragen`);
+  lines.push(`### Richtung`);
+  lines.push(s.close.richtung || '—');
+  lines.push('');
+  lines.push(`### Offene Fragen für Teil 2`);
+  const fragenFilled = s.close.fragen.filter((q) => q.frage || q.owner);
+  if (fragenFilled.length === 0) {
+    lines.push('_keine Einträge_');
+  } else {
+    fragenFilled.forEach((q) => {
+      lines.push(`- ${q.frage || '—'} _(Owner: ${q.owner || '—'})_`);
+    });
+  }
+  lines.push('');
 
-      <div className="bg-red-50 border border-red-200 rounded-2xl p-6 flex gap-4">
-        <Clock className="w-6 h-6 text-red-600 shrink-0 mt-0.5" />
-        <div>
-          <p className="font-bold text-red-900 mb-1">Bereit?</p>
-          <p className="text-sm text-red-800">
-            Oben rechts auf <strong>Start</strong> drücken, dann geht&apos;s los mit Modul 1.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Rule({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
-  return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-      <div className="text-2xl mb-2">{icon}</div>
-      <h3 className="font-black text-slate-900 mb-2">{title}</h3>
-      <p className="text-sm text-slate-600 leading-relaxed">{children}</p>
-    </div>
-  );
-}
-
-// ============================================================================
-// MODULE 1 — RÜCKBLICK
-// ============================================================================
-
-function RueckblickModule({
-  items,
-  surprise,
-  onItemUpdate,
-  onSurpriseChange,
-}: {
-  items: RueckblickItem[];
-  surprise: string;
-  onItemUpdate: (id: string, patch: Partial<RueckblickItem>) => void;
-  onSurpriseChange: (v: string) => void;
-}) {
-  const statusOptions: { value: ItemStatus; label: string; color: string }[] = [
-    { value: 'done', label: 'Umgesetzt', color: 'bg-green-100 text-green-800 border-green-300' },
-    { value: 'partial', label: 'Angefangen', color: 'bg-yellow-100 text-yellow-800 border-yellow-300' },
-    { value: 'notstarted', label: 'Nicht angefangen', color: 'bg-slate-100 text-slate-700 border-slate-300' },
-    { value: 'abandoned', label: 'Verworfen', color: 'bg-red-100 text-red-800 border-red-300' },
-  ];
-
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Modul 1 · 13 min"
-        title="Was ist seit dem letzten Workshop passiert?"
-        intro={
-          <>
-            Ehrlicher Abgleich mit den vier To-Dos aus dem Workshop Q4 2025.
-            Keine Scham, keine Rechtfertigung — nur Status und ein Satz <em>warum</em>.
-          </>
-        }
-      />
-
-      <div className="space-y-4">
-        {items.map((item, idx) => (
-          <div key={item.id} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-            <div className="flex items-start gap-4 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center font-black text-slate-700 shrink-0">
-                {idx + 1}
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 pt-2">{item.text}</h3>
-            </div>
-
-            <div className="flex flex-wrap gap-2 mb-4 ml-14">
-              {statusOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  onClick={() => onItemUpdate(item.id, { status: opt.value })}
-                  className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
-                    item.status === opt.value
-                      ? opt.color + ' ring-2 ring-offset-1 ring-slate-400'
-                      : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="ml-14">
-              <input
-                type="text"
-                value={item.note}
-                onChange={(e) => onItemUpdate(item.id, { note: e.target.value })}
-                placeholder="Warum? (ein Satz)"
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-slate-900 text-white rounded-[2rem] p-8">
-        <h3 className="text-xl font-black mb-4">Die Überraschung der letzten Monate war…</h3>
-        <textarea
-          value={surprise}
-          onChange={(e) => onSurpriseChange(e.target.value)}
-          rows={3}
-          placeholder="Was hat euch selbst am meisten überrascht — positiv oder negativ?"
-          className="w-full px-5 py-4 bg-slate-800 border border-slate-700 rounded-2xl text-base text-white placeholder:text-slate-500 focus:border-red-400 focus:ring-2 focus:ring-red-900 outline-none resize-y"
-        />
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// MODULE 2 — TIMOS BAUCH
-// ============================================================================
-
-function BauchModule({
-  bauch,
-  onChange,
-}: {
-  bauch: AnamneseState['bauch'];
-  onChange: (patch: Partial<AnamneseState['bauch']>) => void;
-}) {
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Modul 2 · 25 min · Timo spricht"
-        title="Was geht dir wirklich durch den Kopf?"
-        intro={
-          <>
-            Vier Fragen an Timo. Kein Widerspruch, kein Kommentar — wir hören zu und schreiben
-            mit. Interpretation kommt in der Klausur, nicht hier.
-          </>
-        }
-      />
-
-      <div className="bg-amber-50 border-l-4 border-amber-400 rounded-r-2xl p-5 flex gap-4">
-        <div className="text-2xl">💡</div>
-        <div>
-          <p className="font-bold text-amber-900 mb-1">Regel für dieses Modul</p>
-          <p className="text-sm text-amber-800 leading-relaxed">
-            Mathias und Jonas fragen nur bei Unklarheit nach. Keine Gegenargumente, keine
-            &quot;Ja aber&quot;-Einwürfe. Das ist Timos Bühne für 25 Minuten.
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-10">
-        <QuestionBlock
-          number="1"
-          question="Beschreib das TestingLab in einem Satz — ohne die Wörter Video, LinkedIn, YouTube, Content, Folge oder Post."
-          hint="Der Reframe-Trick: was ist das Lab, wenn wir den Kanal wegnehmen?"
-        >
-          <TextArea
-            label=""
-            value={bauch.reframe}
-            onChange={(v) => onChange({ reframe: v })}
-            rows={3}
-          />
-        </QuestionBlock>
-
-        <QuestionBlock
-          number="2"
-          question="Was drückt dich gerade am meisten? Top 3."
-          hint="Operativ, politisch, persönlich — alles zählt."
-        >
-          <TextArea
-            label=""
-            value={bauch.pain}
-            onChange={(v) => onChange({ pain: v })}
-            rows={5}
-            placeholder="1. ...&#10;2. ...&#10;3. ..."
-          />
-        </QuestionBlock>
-
-        <QuestionBlock
-          number="3"
-          question="Wenn du freie Hand hättest — was würdest du morgen sofort ändern?"
-          hint="Ohne Vorstand, ohne Budget-Bedenken, ohne Rücksicht auf gewachsene Strukturen."
-        >
-          <TextArea
-            label=""
-            value={bauch.freiraum}
-            onChange={(v) => onChange({ freiraum: v })}
-            rows={4}
-          />
-        </QuestionBlock>
-
-        <QuestionBlock
-          number="4"
-          question="Wovon träumst du — traust es aber noch nicht so richtig auszusprechen?"
-          hint="Der heimliche Wunsch. Darf groß sein. Darf unrealistisch klingen."
-        >
-          <TextArea
-            label=""
-            value={bauch.dream}
-            onChange={(v) => onChange({ dream: v })}
-            rows={4}
-          />
-        </QuestionBlock>
-      </div>
-    </div>
-  );
-}
-
-function QuestionBlock({
-  number,
-  question,
-  hint,
-  children,
-}: {
-  number: string;
-  question: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="bg-white border border-slate-200 rounded-[2rem] p-8 shadow-sm">
-      <div className="flex items-start gap-5 mb-5">
-        <div className="w-12 h-12 rounded-2xl bg-red-600 text-white flex items-center justify-center font-black text-xl shrink-0 shadow-md shadow-red-600/20">
-          {number}
-        </div>
-        <div className="pt-1">
-          <h3 className="text-xl font-black text-slate-900 leading-snug mb-1">{question}</h3>
-          {hint && <p className="text-sm text-slate-500 font-medium">{hint}</p>}
-        </div>
-      </div>
-      <div className="ml-0 md:ml-17">{children}</div>
-    </div>
-  );
-}
-
-// ============================================================================
-// PAUSE
-// ============================================================================
-
-function PauseModule() {
-  return (
-    <div className="min-h-[50vh] flex items-center justify-center">
-      <div className="text-center space-y-6">
-        <div className="w-24 h-24 bg-amber-100 border-4 border-amber-300 rounded-full flex items-center justify-center mx-auto shadow-lg">
-          <Coffee className="w-12 h-12 text-amber-600" />
-        </div>
-        <h2 className="text-6xl font-black text-slate-900 tracking-tight">5 Minuten Pause.</h2>
-        <p className="text-xl text-slate-600 font-light max-w-xl">
-          Kaffee holen, durchatmen. Kamera darf aus. Danach geht&apos;s mit dem Video-Dissens weiter — der brenzligste Teil.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// MODULE 3 — VIDEO DISSENS
-// ============================================================================
-
-function VideoModule({
-  video,
-  onChange,
-}: {
-  video: AnamneseState['video'];
-  onChange: (patch: Partial<AnamneseState['video']>) => void;
-}) {
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Modul 3 · 27 min"
-        title="TestingLab connects — weiter, umbauen, stoppen?"
-        intro={
-          <>
-            Timo und electrified sehen das Format unterschiedlich. Wir reden heute{' '}
-            <strong className="text-slate-900">nicht</strong> über die Entscheidung. Wir sammeln
-            Fakten, Annahmen und Datenbedarf — dann geht das Ganze in die Klausur.
-          </>
-        }
-      />
-
-      {/* Zahlenbasis */}
-      <div className="bg-slate-900 text-white rounded-[2rem] p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/30 flex items-center justify-center">
-            <span className="text-red-500 font-black">€</span>
-          </div>
-          <h3 className="text-xl font-black">Zahlen-Grundlage (5 min)</h3>
-        </div>
-        <p className="text-slate-400 text-sm mb-6">
-          Timos Schätzung aus dem Pre-Work. Wenn nicht vorbereitet, jetzt live Daumen-mal-Pi.
-        </p>
-        <div className="grid md:grid-cols-2 gap-5">
-          <div>
-            <label className="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-2">
-              Kosten einer Folge all-in
-            </label>
-            <input
-              type="text"
-              value={video.kostenProFolge}
-              onChange={(e) => onChange({ kostenProFolge: e.target.value })}
-              placeholder="€ Agentur + Timos Zeit + Gäste-Orga + Nachbereitung"
-              className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder:text-slate-500 focus:border-red-400 focus:ring-2 focus:ring-red-900 outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-bold uppercase tracking-widest text-slate-500 block mb-2">
-              Offene Drive-Deals, bei denen ein Video helfen könnte
-            </label>
-            <input
-              type="text"
-              value={video.offeneDeals}
-              onChange={(e) => onChange({ offeneDeals: e.target.value })}
-              placeholder="Anzahl + ggf. Namen"
-              className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder:text-slate-500 focus:border-red-400 focus:ring-2 focus:ring-red-900 outline-none"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Symmetrische Positionen */}
-      <div>
-        <h3 className="text-xl font-black text-slate-900 mb-6">
-          Beide Positionen — gleichberechtigt (10 min)
-        </h3>
-        <p className="text-sm text-slate-500 mb-8">
-          Regel: Jede Seite beschreibt die <em>eigene</em> Position in einem Satz und dann die
-          Annahmen dahinter. Keine Verteidigung, keine Angriffe auf die andere Seite.
-        </p>
-        <div className="grid md:grid-cols-2 gap-6">
-          <PositionCard
-            title="Timos Position"
-            accent="border-slate-900"
-            position={video.timoPosition}
-            assumptions={video.timoAnnahmen}
-            onPositionChange={(v) => onChange({ timoPosition: v })}
-            onAssumptionsChange={(v) => onChange({ timoAnnahmen: v })}
-            positionPlaceholder="z.B. „Für nur LinkedIn lohnen sich 15k pro Folge nicht — ich will kein Social-Media-Star werden."
-            assumptionsPlaceholder="Worauf basiert das? (Kosten, eigene Rolle, Zielgruppe, …)"
-          />
-          <PositionCard
-            title="electrified Position"
-            accent="border-red-600"
-            position={video.electrifiedPosition}
-            assumptions={video.electrifiedAnnahmen}
-            onPositionChange={(v) => onChange({ electrifiedPosition: v })}
-            onAssumptionsChange={(v) => onChange({ electrifiedAnnahmen: v })}
-            positionPlaceholder="z.B. „Auf LinkedIn reicht 1 qualifizierter View — das Video ist ein Sales-Asset, nicht Reichweiten-Content."
-            assumptionsPlaceholder="Worauf basiert das? (Lead-Qualität, Deal-Hebel, Trust-Effekt, …)"
-          />
-        </div>
-      </div>
-
-      {/* Datenbedarf */}
-      <div className="bg-white border border-slate-200 rounded-[2rem] p-8 shadow-sm">
-        <h3 className="text-xl font-black text-slate-900 mb-2">
-          Was müssten wir wissen, um das in der Klausur zu entscheiden? (10 min)
-        </h3>
-        <p className="text-sm text-slate-500 mb-6">
-          Das ist der eigentliche Output dieses Moduls. Liste von harten Datenpunkten, die wir bis
-          zur Klausur besorgen.
-        </p>
-        <TextArea
-          label=""
-          value={video.datenBedarf}
-          onChange={(v) => onChange({ datenBedarf: v })}
-          rows={8}
-          placeholder="- Durchschnittliche LinkedIn-Views pro Folge&#10;- Conversion View → Gespräch&#10;- Deal-Size im Drive B2B&#10;- Alternative Kosten (was ersetzt das Video?)&#10;- ..."
-        />
-      </div>
-    </div>
-  );
-}
-
-function PositionCard({
-  title,
-  accent,
-  position,
-  assumptions,
-  onPositionChange,
-  onAssumptionsChange,
-  positionPlaceholder,
-  assumptionsPlaceholder,
-}: {
-  title: string;
-  accent: string;
-  position: string;
-  assumptions: string;
-  onPositionChange: (v: string) => void;
-  onAssumptionsChange: (v: string) => void;
-  positionPlaceholder: string;
-  assumptionsPlaceholder: string;
-}) {
-  return (
-    <div className={`bg-white border-t-8 ${accent} rounded-[2rem] p-7 shadow-md border-slate-200 border-x border-b`}>
-      <h4 className="text-lg font-black text-slate-900 mb-5">{title}</h4>
-      <div className="space-y-5">
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">
-            Position (ein Satz)
-          </label>
-          <textarea
-            value={position}
-            onChange={(e) => onPositionChange(e.target.value)}
-            rows={3}
-            placeholder={positionPlaceholder}
-            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none resize-y"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">
-            Annahmen dahinter
-          </label>
-          <textarea
-            value={assumptions}
-            onChange={(e) => onAssumptionsChange(e.target.value)}
-            rows={5}
-            placeholder={assumptionsPlaceholder}
-            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none resize-y"
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// MODULE 4 — PARKING LOT
-// ============================================================================
-
-function ParkingModule({
-  parking,
-  onChange,
-}: {
-  parking: AnamneseState['parking'];
-  onChange: (patch: Partial<AnamneseState['parking']>) => void;
-}) {
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Modul 4 · 10 min"
-        title="Parking Lot."
-        intro={
-          <>
-            Alles was in die Klausur gehört — Fragen, Daten-Aufgaben, Verantwortlichkeiten und
-            Dinge, die wir auf keinen Fall vergessen dürfen.
-          </>
-        }
-      />
-
-      <div className="grid md:grid-cols-2 gap-6">
-        <ParkingCard
-          icon="❓"
-          title="Offene Fragen für die Klausur"
-          hint="Was muss in Teil 2 geklärt werden? 3–5 Punkte."
-          value={parking.fragen}
-          onChange={(v) => onChange({ fragen: v })}
-        />
-        <ParkingCard
-          icon="📊"
-          title="Daten & Fakten, die wir besorgen müssen"
-          hint="Was fehlt uns an Zahlen/Kontext bis zur Klausur?"
-          value={parking.daten}
-          onChange={(v) => onChange({ daten: v })}
-        />
-        <ParkingCard
-          icon="👤"
-          title="Wer macht was bis wann?"
-          hint="Konkret, mit Namen und Deadline."
-          value={parking.aufgaben}
-          onChange={(v) => onChange({ aufgaben: v })}
-        />
-        <ParkingCard
-          icon="⚠️"
-          title="Was dürfen wir nicht vergessen?"
-          hint="Sachen, die sonst zwischen den Stühlen landen."
-          value={parking.vergessen}
-          onChange={(v) => onChange({ vergessen: v })}
-        />
-      </div>
-    </div>
-  );
-}
-
-function ParkingCard({
-  icon,
-  title,
-  hint,
-  value,
-  onChange,
-}: {
-  icon: string;
-  title: string;
-  hint: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="bg-white border border-slate-200 rounded-[2rem] p-7 shadow-sm">
-      <div className="text-3xl mb-3">{icon}</div>
-      <h3 className="text-lg font-black text-slate-900 mb-1">{title}</h3>
-      <p className="text-xs text-slate-500 mb-4">{hint}</p>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={6}
-        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:border-red-400 focus:ring-2 focus:ring-red-100 outline-none resize-y"
-      />
-    </div>
-  );
-}
-
-// ============================================================================
-// CLOSE
-// ============================================================================
-
-function CloseModule({ onExport }: { onExport: () => void }) {
-  return (
-    <div className="space-y-12">
-      <ModuleHeader
-        eyebrow="Close · 5 min"
-        title="Das war Teil 1."
-        intro={
-          <>
-            Anamnese komplett. Jetzt: Export sichern, Regnose-Homework an Timo schicken, Klausur-Termin fixieren.
-          </>
-        }
-      />
-
-      <div className="bg-slate-900 text-white rounded-[2rem] p-10 shadow-2xl space-y-8">
-        <div>
-          <h3 className="text-2xl font-black mb-2">Homework für Timo bis Klausur</h3>
-          <p className="text-slate-400 text-sm mb-6">
-            Das ist die Regnose 2030. Ruhige 15 Minuten allein, kein Gruppen-Brainstorm.
-          </p>
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 text-slate-300 leading-relaxed text-sm">
-            <p className="mb-3 font-semibold text-white">
-              &quot;Es ist März 2030. Das TestingLab wird im Handelsblatt portraitiert.&quot;
-            </p>
-            <ul className="space-y-2 list-disc list-inside">
-              <li>Was ist die Überschrift des Artikels? (ein Satz)</li>
-              <li>Drei Schlüsselmomente aus 2026 / 2027 / 2028, die den Unterschied gemacht haben</li>
-              <li>Eine Sache, die wir 2026 <em>nicht</em> gemacht haben — und die sich rückblickend als genau richtig erwies</li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-800 pt-6">
-          <h3 className="text-lg font-black mb-3">Nächste Schritte</h3>
-          <ol className="space-y-2 text-sm text-slate-300 list-decimal list-inside">
-            <li>David exportiert jetzt die Antworten als JSON</li>
-            <li>Kurzes Protokoll in WhatsApp / Doc für alle vier</li>
-            <li>Regnose-Prompt an Timo per Mail</li>
-            <li>Klausur-Termin fixieren (electrified intern + Jonas)</li>
-            <li>Daten-Aufgaben aus dem Parking Lot verteilen</li>
-          </ol>
-        </div>
-      </div>
-
-      <div className="flex justify-center">
-        <button
-          onClick={onExport}
-          className="px-10 py-5 bg-red-600 text-white rounded-2xl font-black text-lg shadow-xl shadow-red-600/30 hover:bg-red-700 hover:-translate-y-0.5 transition-all flex items-center gap-3"
-        >
-          <Download className="w-5 h-5" />
-          Antworten als JSON exportieren
-        </button>
-      </div>
-    </div>
-  );
+  return lines.join('\n');
 }
